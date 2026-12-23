@@ -304,7 +304,12 @@
   function fmtDate(d) {
     if (!d) return "";
     const p = String(d).slice(0, 10).split("-");
-    return p.length === 3 ? p[2] + "." + p[1] : String(d);
+    return p.length === 3 ? p[2] + "." + p[1] + "." + p[0] : String(d);
+  }
+
+  function todayStr() {
+    const d = new Date();
+    return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear();
   }
 
   async function fetchRetry(url, opts = {}, tries = 4) {
@@ -392,7 +397,7 @@
     if (sc <= 0) throw new Error("нужен счёт больше нуля");
     const fresh = await remoteGet();                 // read
     const scores = fresh.scores.filter(x => x.n.toLowerCase() !== nick.toLowerCase());
-    scores.push({ n: nick, s: sc, d: new Date().toISOString().slice(0, 10) });
+    scores.push({ n: nick, s: sc, d: todayStr() });
     const top = sortScores(scores).slice(0, MAX_ROWS);
     const payload = {
       name: "vibekod-neon-snake-leaderboard",
@@ -700,7 +705,7 @@
       sendBtn.disabled = false;
       sendBtn.textContent = "Ещё раз";
       const local = localLoad().filter(x => x.n.toLowerCase() !== nick.toLowerCase());
-      local.push({ n: nick, s: score, d: new Date().toISOString().slice(0, 10) });
+      local.push({ n: nick, s: score, d: todayStr() });
       localStore(sortScores(local).slice(0, MAX_ROWS));
     } finally {
       sending = false;
