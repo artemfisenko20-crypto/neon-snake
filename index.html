@@ -730,6 +730,7 @@
   window.__snake = {
     loadBoard, submitScore, remoteGet,
     state: () => ({ score, best, dead, running, started, snakeLen: snake && snake.length, scores: remote.scores }),
+    debug: () => ({ apple: apple && { x: apple.x, y: apple.y }, snake: snake.map(s => ({ x: s.x, y: s.y })), dir: { ...dir }, score, dead, running, started, paused, tickMs }),
     forceOver: () => { if (!dead) gameOver(); },
     win: () => { if (!dead) { startGame(); } },
   };
