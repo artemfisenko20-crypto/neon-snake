@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Неоновая Змейка — играй и ставь онлайн-рекорд</title>
+<meta name="description" content="Неоновая змейка в браузере: собирай яблоки, ускоряйся и попадай в онлайн-таблицу рекордов. Один HTML-файл, сделано на вайбкодинге.">
+<meta property="og:title" content="Неоновая Змейка — онлайн-рекорды">
+<meta property="og:description" content="Сыграй в неоновую змейку и оставь свой ник в таблице рекордов.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070814'/%3E%3Cpath d='M14 40h14v-8h10v-8h12' stroke='%2338f2ff' stroke-width='8' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='50' cy='24' r='5' fill='%2362ff9a'/%3E%3Ccircle cx='14' cy='40' r='4' fill='%23ff4fd8'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #070814;
+    --panel: #0e1126;
+    --panel2: #121736;
+    --cyan: #38f2ff;
+    --magenta: #ff4fd8;
+    --green: #62ff9a;
+    --red: #ff4d6d;
+    --yellow: #ffe066;
+    --text: #eaf6ff;
+    --muted: #7a86b8;
+    --line: rgba(56, 242, 255, .22);
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; margin: 0; }
+  body {
+    background:
+      radial-gradient(900px 600px at 12% 8%, rgba(255, 79, 216, .16), transparent 60%),
+      radial-gradient(900px 600px at 88% 92%, rgba(56, 242, 255, .16), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 18px;
+    user-select: none;
+  }
+  .wrap { display: flex; align-items: stretch; gap: 18px; max-width: 1120px; width: 100%; justify-content: center; }
+  .game {
+    display: flex; flex-direction: column; gap: 12px; padding: 20px 22px 16px;
+    border-radius: 26px;
+    background: rgba(14, 17, 38, .84);
+    border: 1px solid rgba(56, 242, 255, .25);
+    box-shadow: 0 0 60px rgba(56, 242, 255, .12), 0 0 90px rgba(255, 79, 216, .08);
+    backdrop-filter: blur(8px);
+  }
+  .hud { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  .stat { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
+  .stat .label { font-size: 11px; letter-spacing: .18em; color: var(--muted); text-transform: uppercase; }
+  .stat .value { font: 700 30px/1 "Consolas", monospace; color: var(--cyan); text-shadow: 0 0 18px rgba(56, 242, 255, .55); }
+  .stat.best { text-align: right; }
+  .stat.best .value { color: var(--magenta); text-shadow: 0 0 18px rgba(255, 79, 216, .55); }
+  .title { font-size: 14px; letter-spacing: .3em; color: var(--green); text-transform: uppercase; text-shadow: 0 0 14px rgba(98, 255, 154, .5); text-align: center; }
+  .title small { display: block; margin-top: 4px; font-size: 10px; letter-spacing: .22em; color: var(--muted); text-shadow: none; }
+  .stage { position: relative; width: min(74vh, 600px); aspect-ratio: 1; align-self: center; }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 18px; }
+  .overlay {
+    position: absolute; inset: 0; border-radius: 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: rgba(7, 8, 20, .82); backdrop-filter: blur(4px);
+    text-align: center; padding: 22px;
+    opacity: 0; pointer-events: none; transition: opacity .18s ease;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .overlay h2 { margin: 0; font-size: clamp(26px, 4.2vh, 42px); letter-spacing: .06em; }
+  .overlay.dead h2 { color: var(--red); text-shadow: 0 0 22px rgba(255, 77, 109, .7); }
+  .overlay.start h2 { color: var(--cyan); text-shadow: 0 0 22px rgba(56, 242, 255, .6); }
+  .overlay p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; max-width: 420px; }
+  .overlay .score { font: 700 28px "Consolas", monospace; color: var(--green); text-shadow: 0 0 16px rgba(98, 255, 154, .45); }
+  #recordNote { color: var(--yellow); font-weight: 600; font-size: 15px; }
+  button.retry {
+    margin-top: 4px; padding: 13px 32px; border-radius: 999px; border: none; cursor: pointer;
+    font: 700 16px/1 "Segoe UI", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #06121a;
+    background: linear-gradient(90deg, var(--cyan), var(--green));
+    box-shadow: 0 0 28px rgba(56, 242, 255, .55);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  button.retry:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 0 40px rgba(56, 242, 255, .85); }
+  button.retry:active { transform: scale(.98); }
+  .hint { text-align: center; font-size: 12.5px; color: var(--muted); letter-spacing: .04em; }
+  .hint kbd {
+    background: rgba(56, 242, 255, .1); border: 1px solid rgba(56, 242, 255, .3);
+    border-radius: 6px; padding: 1px 7px; font-family: "Consolas", monospace; color: var(--cyan);
+  }
+
+  /* ---------- submit form on death screen ---------- */
+  .submit { display: none; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 390px; }
+  .submit.show { display: flex; }
+  .submit-row { display: flex; gap: 8px; width: 100%; }
+  #nick {
+    flex: 1; min-width: 0; padding: 12px 16px; border-radius: 14px; outline: none;
+    background: rgba(8, 11, 28, .9); border: 1px solid rgba(56, 242, 255, .4); color: var(--text);
+    font: 700 17px/1 "Segoe UI", sans-serif; letter-spacing: .02em; user-select: text;
+  }
+  #nick::placeholder { color: #5d6a9c; font-weight: 500; }
+  #nick:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(56, 242, 255, .18); }
+  #sendBtn {
+    padding: 0 20px; border-radius: 14px; border: none; cursor: pointer; white-space: nowrap;
+    font: 800 14px/1 "Segoe UI", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #1a0c22;
+    background: linear-gradient(90deg, var(--magenta), var(--yellow)); box-shadow: 0 0 22px rgba(255, 79, 216, .45);
+    transition: transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+  }
+  #sendBtn:hover { transform: translateY(-1px); box-shadow: 0 0 30px rgba(255, 79, 216, .75); }
+  #sendBtn:disabled { opacity: .55; cursor: default; transform: none; }
+  #sendNote { min-height: 18px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  #sendNote.ok { color: var(--green); }
+  #sendNote.err { color: var(--red); }
+
+  /* ---------- leaderboard ---------- */
+  .board {
+    width: 356px; flex: 0 0 356px; display: flex; flex-direction: column; padding: 22px 20px 16px;
+    border-radius: 26px; background: rgba(14, 17, 38, .84);
+    border: 1px solid rgba(255, 79, 216, .28);
+    box-shadow: 0 0 60px rgba(255, 79, 216, .1), 0 0 90px rgba(56, 242, 255, .06);
+    backdrop-filter: blur(8px);
+  }
+  .board-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .board-title { display: flex; align-items: center; gap: 9px; font: 800 15px/1 "Segoe UI", sans-serif; letter-spacing: .16em; color: var(--yellow); text-transform: uppercase; }
+  .live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
+  #refreshBtn {
+    width: 34px; height: 34px; border-radius: 11px; cursor: pointer; color: var(--cyan);
+    background: rgba(56, 242, 255, .08); border: 1px solid rgba(56, 242, 255, .3);
+    font: 700 18px/1 "Segoe UI", sans-serif; transition: transform .25s ease, background .15s ease;
+  }
+  #refreshBtn:hover { background: rgba(56, 242, 255, .18); }
+  #refreshBtn.spin { transform: rotate(360deg); }
+  .board-sub { font-size: 12px; color: var(--muted); letter-spacing: .04em; margin-bottom: 12px; }
+  .board-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 120px; overflow-y: auto; }
+  .row {
+    display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 13px; background: rgba(8, 11, 28, .65); border: 1px solid rgba(70, 90, 160, .22);
+    animation: rowIn .28s ease both;
+  }
+  @keyframes rowIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .row .pos { font: 800 15px "Consolas", monospace; color: var(--muted); text-align: center; }
+  .row .nick { font-weight: 700; font-size: 15.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .pts { font: 800 17px "Consolas", monospace; color: var(--cyan); }
+  .row.top1 { border-color: rgba(255, 224, 102, .6); background: linear-gradient(90deg, rgba(255, 224, 102, .12), rgba(8, 11, 28, .65)); }
+  .row.top1 .pos { color: var(--yellow); }
+  .row.top1 .pts { color: var(--yellow); text-shadow: 0 0 12px rgba(255, 224, 102, .5); }
+  .row.top2 { border-color: rgba(200, 220, 255, .4); }
+  .row.top2 .pos { color: #d5e3ff; }
+  .row.top3 { border-color: rgba(255, 165, 105, .45); }
+  .row.top3 .pos { color: #ffb070; }
+  .row.me { box-shadow: 0 0 0 2px rgba(98, 255, 154, .55), 0 0 18px rgba(98, 255, 154, .25); }
+  .row.me .nick::after { content: " · ты"; color: var(--green); font-weight: 600; font-size: 12px; }
+  .row.empty { grid-template-columns: 1fr; text-align: center; color: var(--muted); font-size: 14px; padding: 26px 12px; border-style: dashed; }
+  .board-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--muted); letter-spacing: .03em; }
+  #boardStatus { color: var(--muted); }
+  #boardStatus.ok { color: var(--green); }
+  #boardStatus.err { color: var(--red); }
+  .board-foot b { color: var(--text); font-family: "Consolas", monospace; }
+
+  @media (max-width: 980px) {
+    body { align-items: flex-start; padding: 12px; }
+    .wrap { flex-direction: column; align-items: center; }
+    .game { width: 100%; max-width: 640px; padding: 16px 14px 14px; }
+    .stage { width: min(86vw, 560px); }
+    .board { width: 100%; max-width: 640px; flex: none; }
+    .board-list { max-height: 260px; }
+  }
+  @media (max-height: 760px) and (min-width: 981px) {
+    .stage { width: min(70vh, 560px); }
+    body { padding: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="game">
+    <header class="hud">
+      <div class="stat"><span class="label">Счёт</span><span class="value" id="score">0</span></div>
+      <div class="title">Неоновая змейка<small>онлайн-рекорды</small></div>
+      <div class="stat best"><span class="label">Рекорд</span><span class="value" id="best">0</span></div>
+    </header>
+
+    <div class="stage">
+      <canvas id="board" width="800" height="800"></canvas>
+      <div class="overlay start show" id="startScreen">
+        <h2>ГОТОВ?</h2>
+        <p>Стрелки или <b>WASD</b> — движение. Собирай яблоки, не бейся в стены и в себя. Каждое яблоко ускоряет змейку.</p>
+        <p>Побей рекорд и оставь ник в <b style="color:var(--yellow)">онлайн-таблице</b> справа.</p>
+        <button class="retry" id="startBtn">Играть</button>
+      </div>
+      <div class="overlay dead" id="deadScreen">
+        <h2>ИГРА ОКОНЧЕНА</h2>
+        <div class="score" id="finalScore">Счёт: 0</div>
+        <p id="recordNote">Рекорд: 0</p>
+        <div class="submit" id="submitBox">
+          <div class="submit-row">
+            <input id="nick" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="твой ник" aria-label="Твой ник">
+            <button id="sendBtn" type="button">В таблицу</button>
+          </div>
+          <div id="sendNote"></div>
+        </div>
+        <button class="retry" id="retryBtn">Заново</button>
+      </div>
+    </div>
+
+    <div class="hint"><kbd>Пробел</kbd> пауза · <kbd>Enter</kbd> заново · <kbd>←↑↓→</kbd> / <kbd>WASD</kbd> движение · на телефоне — свайпы</div>
+  </main>
+
+  <aside class="board" aria-label="Онлайн-таблица рекордов">
+    <div class="board-head">
+      <div class="board-title"><span class="live-dot"></span>Онлайн-рекорды</div>
+      <button id="refreshBtn" type="button" title="Обновить таблицу" aria-label="Обновить таблицу">↻</button>
+    </div>
+    <div class="board-sub">топ игроков · общий сервер</div>
+    <ol class="board-list" id="boardList"><li class="row empty">загружаем рекорды…</li></ol>
+    <div class="board-foot"><span>игроков: <b id="playersCount">0</b></span><span id="boardStatus">подключаемся…</span></div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ======================================================================
+  // 1. НАСТРОЙКИ
+  // ======================================================================
+  const GRID = 20;
+  const BASE_TICK = 170;   // мс на шаг
+  const SPEED_STEP = 0.9;  // +10% скорости за яблоко
+  const MIN_TICK = 70;
+  const BEST_KEY = "neon-snake-best";
+  const NICK_KEY = "neon-snake-nick";
+
+  // Онлайн-таблица рекордов: один JSON-документ на бесплатном REST-хранилище.
+  // Читаем GET /objects/<id>, обновляем PUT /objects/<id>. Без своего сервера.
+  const API_BASE = "https://api.restful-api.dev/objects";
+  const BOARD_ID = "ff808181a2289a8e01a2a38634797a0d";
+  const MAX_ROWS = 50;
+  const SHOW_ROWS = 10;
+
+  const canvas = document.getElementById("board");
+  const ctx = canvas.getContext("2d");
+  const size = canvas.width;
+  const cell = size / GRID;
+
+  const scoreEl = document.getElementById("score");
+  const bestEl = document.getElementById("best");
+  const startScreen = document.getElementById("startScreen");
+  const deadScreen = document.getElementById("deadScreen");
+  const finalScore = document.getElementById("finalScore");
+  const recordNote = document.getElementById("recordNote");
+  const submitBox = document.getElementById("submitBox");
+  const nickInput = document.getElementById("nick");
+  const sendBtn = document.getElementById("sendBtn");
+  const sendNote = document.getElementById("sendNote");
+  const retryBtn = document.getElementById("retryBtn");
+  const boardList = document.getElementById("boardList");
+  const boardStatus = document.getElementById("boardStatus");
+  const playersCount = document.getElementById("playersCount");
+  const refreshBtn = document.getElementById("refreshBtn");
+
+  const DIRS = {
+    ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+    ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+    KeyW: { x: 0, y: -1 }, KeyS: { x: 0, y: 1 },
+    KeyA: { x: -1, y: 0 }, KeyD: { x: 1, y: 0 },
+  };
+
+  let snake, dir, nextDir, apple, score, best, tickMs, acc, lastTs;
+  let running = false, paused = false, dead = false, started = false;
+  let particles = [], eats = [];
+  let audioCtx = null;
+
+  best = Number(localStorage.getItem(BEST_KEY) || 0);
+  bestEl.textContent = best;
+  nickInput.value = localStorage.getItem(NICK_KEY) || "";
+
+  // ======================================================================
+  // 2. ОНЛАЙН-ТАБЛИЦА РЕКОРДОВ
+  // ======================================================================
+  let remote = { scores: [], updated: null };
+  let boardLoaded = false;
+  let sending = false;
+
+  function cleanNick(raw) {
+    let s = String(raw || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim();
+    if (!s) s = "Игрок";
+    return s.slice(0, 14);
+  }
+
+  function sortScores(list) {
+    return list
+      .filter(x => x && typeof x.s === "number" && typeof x.n === "string")
+      .sort((a, b) => b.s - a.s || String(a.d || "").localeCompare(String(b.d || "")));
+  }
+
+  function fmtDate(d) {
+    if (!d) return "";
+    const p = String(d).slice(0, 10).split("-");
+    return p.length === 3 ? p[2] + "." + p[1] : String(d);
+  }
+
+  async function fetchRetry(url, opts = {}, tries = 3) {
+    let lastErr;
+    for (let i = 0; i < tries; i++) {
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 9000);
+        const r = await fetch(url, { cache: "no-store", ...opts, signal: ctl.signal });
+        clearTimeout(timer);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return await r.json();
+      } catch (e) {
+        lastErr = e;
+        await new Promise(res => setTimeout(res, 600 * (i + 1)));
+      }
+    }
+    throw lastErr;
+  }
+
+  async function remoteGet() {
+    const doc = await fetchRetry(`${API_BASE}/${BOARD_ID}`, { method: "GET" });
+    const scores = sortScores((doc && doc.data && doc.data.scores) || []);
+    return { scores, updated: doc && doc.data && doc.data.updated };
+  }
+
+  function localStore(list) {
+    try { localStorage.setItem("neon-snake-board", JSON.stringify(list)); } catch (e) { /* ignore */ }
+  }
+  function localLoad() {
+    try { return JSON.parse(localStorage.getItem("neon-snake-board") || "[]"); } catch (e) { return []; }
+  }
+
+  function renderBoard(list, myNick) {
+    const shown = sortScores(list).slice(0, SHOW_ROWS);
+    boardList.innerHTML = "";
+    if (!shown.length) {
+      const li = document.createElement("li");
+      li.className = "row empty";
+      li.textContent = "пока пусто — стань первым!";
+      boardList.appendChild(li);
+    }
+    shown.forEach((x, i) => {
+      const li = document.createElement("li");
+      li.className = "row" + (i === 0 ? " top1" : i === 1 ? " top2" : i === 2 ? " top3" : "");
+      if (myNick && x.n.toLowerCase() === myNick.toLowerCase()) li.classList.add("me");
+      const pos = document.createElement("span"); pos.className = "pos"; pos.textContent = (i + 1) + ".";
+      const nick = document.createElement("span"); nick.className = "nick"; nick.textContent = x.n;
+      const pts = document.createElement("span"); pts.className = "pts"; pts.textContent = x.s;
+      li.title = "от " + fmtDate(x.d);
+      li.append(pos, nick, pts);
+      boardList.appendChild(li);
+    });
+    const all = sortScores(list);
+    playersCount.textContent = String(all.length);
+  }
+
+  function setStatus(text, cls) {
+    boardStatus.textContent = text;
+    boardStatus.className = cls || "";
+  }
+
+  async function loadBoard(manual) {
+    if (manual) { refreshBtn.classList.add("spin"); setTimeout(() => refreshBtn.classList.remove("spin"), 320); }
+    setStatus("обновляем…", "");
+    try {
+      remote = await remoteGet();
+      boardLoaded = true;
+      localStore(remote.scores);
+      renderBoard(remote.scores, nickInput.value ? cleanNick(nickInput.value) : "");
+      const d = new Date();
+      setStatus("на связи · " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), "ok");
+      return true;
+    } catch (e) {
+      renderBoard(localLoad(), "");
+      setStatus("офлайн · локальные рекорды", "err");
+      return false;
+    }
+  }
+
+  async function submitScore(rawNick, rawScore) {
+    const nick = cleanNick(rawNick);
+    const sc = Math.max(0, Math.floor(Number(rawScore) || 0));
+    if (sc <= 0) throw new Error("нужен счёт больше нуля");
+    const fresh = await remoteGet();                 // read
+    const scores = fresh.scores.filter(x => x.n.toLowerCase() !== nick.toLowerCase());
+    scores.push({ n: nick, s: sc, d: new Date().toISOString().slice(0, 10) });
+    const top = sortScores(scores).slice(0, MAX_ROWS);
+    const payload = {
+      name: "vibekod-neon-snake-leaderboard",
+      data: { game: "neon-snake", updated: new Date().toISOString(), scores: top },
+    };
+    const saved = await fetchRetry(`${API_BASE}/${BOARD_ID}`, {   // write
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const finalList = sortScores((saved && saved.data && saved.data.scores) || top);
+    remote = { scores: finalList, updated: payload.data.updated };
+    boardLoaded = true;
+    localStore(finalList);
+    const rank = finalList.findIndex(x => x.n.toLowerCase() === nick.toLowerCase() && x.s === sc) + 1;
+    return { rank, total: finalList.length, scores: finalList };
+  }
+
+  // ======================================================================
+  // 3. ИГРА (логика как в первой части)
+  // ======================================================================
+  function reset() {
+    const mid = Math.floor(GRID / 2);
+    snake = [{ x: mid, y: mid }, { x: mid - 1, y: mid }, { x: mid - 2, y: mid }];
+    dir = { x: 1, y: 0 };
+    nextDir = { x: 1, y: 0 };
+    score = 0;
+    tickMs = BASE_TICK;
+    acc = 0;
+    dead = false;
+    paused = false;
+    particles = [];
+    eats = [];
+    spawnApple();
+    syncHud();
+  }
+
+  function syncHud() {
+    scoreEl.textContent = score;
+    bestEl.textContent = best;
+  }
+
+  function spawnApple() {
+    const free = [];
+    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+      if (!snake.some(s => s.x === x && s.y === y)) free.push({ x, y });
+    }
+    apple = free[Math.floor(Math.random() * free.length)] || { x: 0, y: 0 };
+  }
+
+  function tick() {
+    if (nextDir.x !== -dir.x || nextDir.y !== -dir.y) dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    const hitsWall = head.x < 0 || head.y < 0 || head.x >= GRID || head.y >= GRID;
+    const hitsSelf = snake.some((s, i) => i < snake.length - 1 && s.x === head.x && s.y === head.y);
+    if (hitsWall || hitsSelf) return gameOver();
+
+    snake.unshift(head);
+    if (head.x === apple.x && head.y === apple.y) {
+      score += 10;
+      tickMs = Math.max(MIN_TICK, Math.round(tickMs * SPEED_STEP));
+      spawnBurst(apple.x, apple.y);
+      eats.push({ t: performance.now(), x: apple.x, y: apple.y });
+      beep(660, 0.07, "square", 0.05);
+      beep(990, 0.09, "square", 0.04, 0.05);
+      spawnApple();
+    } else {
+      snake.pop();
+    }
+    syncHud();
+  }
+
+  function gameOver() {
+    dead = true;
+    running = false;
+    beep(220, 0.16, "sawtooth", 0.05);
+    beep(140, 0.3, "sawtooth", 0.05, 0.14);
+    let isRecord = false;
+    if (score > best) {
+      best = score;
+      isRecord = true;
+      localStorage.setItem(BEST_KEY, String(best));
+      recordNote.textContent = "Новый личный рекорд: " + best + "!";
+    } else {
+      recordNote.textContent = "Личный рекорд: " + best;
+    }
+    finalScore.textContent = "Счёт: " + score;
+    syncHud();
+
+    // форма отправки в онлайн-таблицу
+    sendNote.textContent = "";
+    sendNote.className = "";
+    sendBtn.disabled = false;
+    sendBtn.textContent = "В таблицу";
+    submitBox.classList.toggle("show", score > 0);
+    if (score > 0) {
+      sendNote.textContent = isRecord ? "рекорд! оставь ник в таблице" : "закинь счёт в таблицу?";
+      nickInput.value = localStorage.getItem(NICK_KEY) || nickInput.value || "";
+    }
+    deadScreen.classList.add("show");
+  }
+
+  function spawnBurst(gx, gy) {
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 60 + Math.random() * 220;
+      particles.push({
+        x: (gx + 0.5) * cell, y: (gy + 0.5) * cell,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 0.55, age: 0, r: 2 + Math.random() * 4,
+        color: ["#ff4d6d", "#ffb347", "#ff4fd8", "#ffe66d"][i % 4],
+      });
+    }
+  }
+
+  // ---------- звук (WebAudio, без файлов) ----------
+  function beep(freq, dur, type = "square", gain = 0.05, delay = 0) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(gain, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    } catch (e) { /* звук не критичен */ }
+  }
+
+  // ---------- отрисовка ----------
+  function drawBoard(ts) {
+    ctx.clearRect(0, 0, size, size);
+
+    const bg = ctx.createLinearGradient(0, 0, size, size);
+    bg.addColorStop(0, "#0a0d22");
+    bg.addColorStop(1, "#0e0a24");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.strokeStyle = "rgba(90, 110, 200, 0.14)";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < GRID; i++) {
+      ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * cell); ctx.lineTo(size, i * cell); ctx.stroke();
+    }
+
+    if (apple) {
+      const pulse = 1 + Math.sin(ts / 180) * 0.07;
+      const cx = (apple.x + 0.5) * cell, cy = (apple.y + 0.5) * cell;
+      const r = cell * 0.32 * pulse;
+      ctx.save();
+      ctx.shadowColor = "#ff4d6d";
+      ctx.shadowBlur = 28;
+      const grad = ctx.createRadialGradient(cx - r * .35, cy - r * .35, r * .15, cx, cy, r);
+      grad.addColorStop(0, "#ffd0d8");
+      grad.addColorStop(0.35, "#ff5d7a");
+      grad.addColorStop(1, "#c81e4a");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = "#62ff9a";
+      ctx.beginPath();
+      ctx.ellipse(cx + r * 0.45, cy - r * 0.95, r * 0.42, r * 0.2, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const p of particles) {
+      const k = 1 - p.age / p.life;
+      ctx.globalAlpha = Math.max(0, k);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * k, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+
+    for (let i = snake.length - 1; i >= 0; i--) {
+      const s = snake[i];
+      const k = i / Math.max(1, snake.length - 1);
+      const pad = i === 0 ? cell * 0.07 : cell * 0.13;
+      const x = s.x * cell + pad, y = s.y * cell + pad, w = cell - pad * 2;
+      const rr = Math.min(w * 0.32, 14);
+      const r = Math.round(40 + 90 * (1 - k));
+      const g = Math.round(150 + 105 * (1 - k));
+      const b = Math.round(190 - 40 * (1 - k));
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.shadowColor = i === 0 ? "#62ff9a" : "#38f2ff";
+      ctx.shadowBlur = i === 0 ? 30 : 16;
+      roundRect(ctx, x, y, w, w, rr);
+      ctx.fill();
+      if (i === 0) {
+        ctx.shadowBlur = 0;
+        const ex = x + w / 2 + dir.x * w * 0.2;
+        const ey = y + w / 2 + dir.y * w * 0.2;
+        const ox = dir.x === 0 ? w * 0.2 : 0;
+        const oy = dir.y === 0 ? w * 0.2 : 0;
+        for (const sgn of [-1, 1]) {
+          ctx.fillStyle = "#07101c";
+          ctx.beginPath();
+          ctx.arc(ex + ox * sgn, ey + oy * sgn, w * 0.13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(ex + ox * sgn + dir.x * w * 0.04, ey + oy * sgn + dir.y * w * 0.04, w * 0.055, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function frame(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(50, ts - lastTs);
+    lastTs = ts;
+
+    if (running && !paused && !dead) {
+      acc += dt;
+      while (acc >= tickMs && !dead) { acc -= tickMs; tick(); }
+    }
+    for (const p of particles) {
+      p.age += dt / 1000;
+      p.x += p.vx * dt / 1000;
+      p.y += p.vy * dt / 1000;
+      p.vy += 420 * dt / 1000;
+    }
+    particles = particles.filter(p => p.age < p.life);
+    eats = eats.filter(e => ts - e.t < 1200);
+
+    drawBoard(ts);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- управление ----------
+  function startGame() {
+    reset();
+    started = true;
+    running = true;
+    startScreen.classList.remove("show");
+    deadScreen.classList.remove("show");
+    beep(440, 0.06, "square", 0.04);
+    beep(660, 0.08, "square", 0.04, 0.06);
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target === nickInput) {                 // в поле ника печатаем, а не играем
+      if (e.code === "Enter") sendScoreFromUi();
+      return;
+    }
+    if (e.code in DIRS) {
+      e.preventDefault();
+      if (!started || dead) { startGame(); }
+      const d = DIRS[e.code];
+      if (d.x !== -dir.x || d.y !== -dir.y) nextDir = d;
+      return;
+    }
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (running && !dead) paused = !paused;
+    }
+    if (e.code === "Enter" && (!running || dead)) startGame();
+  });
+
+  document.getElementById("startBtn").addEventListener("click", startGame);
+  retryBtn.addEventListener("click", startGame);
+
+  // отправка рекорда по кнопке
+  async function sendScoreFromUi() {
+    if (sending || score <= 0) return;
+    sending = true;
+    sendBtn.disabled = true;
+    sendBtn.textContent = "Шлём…";
+    sendNote.className = "";
+    sendNote.textContent = "отправляем на сервер…";
+    const nick = cleanNick(nickInput.value);
+    nickInput.value = nick;
+    try {
+      const res = await submitScore(nick, score);
+      try { localStorage.setItem(NICK_KEY, nick); } catch (e) { /* ignore */ }
+      renderBoard(res.scores, nick);
+      sendNote.className = "ok";
+      sendNote.textContent = "Ты #" + res.rank + " в таблице! 🏆";
+      sendBtn.textContent = "Отправлено ✓";
+      setStatus("на связи · твой рекорд в таблице", "ok");
+      beep(880, 0.08, "square", 0.05);
+      beep(1320, 0.12, "square", 0.045, 0.08);
+    } catch (e) {
+      sendNote.className = "err";
+      sendNote.textContent = "сервер не ответил — рекорд сохранён локально";
+      sendBtn.disabled = false;
+      sendBtn.textContent = "Ещё раз";
+      const local = localLoad().filter(x => x.n.toLowerCase() !== nick.toLowerCase());
+      local.push({ n: nick, s: score, d: new Date().toISOString().slice(0, 10) });
+      localStore(sortScores(local).slice(0, MAX_ROWS));
+    } finally {
+      sending = false;
+    }
+  }
+  sendBtn.addEventListener("click", sendScoreFromUi);
+  refreshBtn.addEventListener("click", () => loadBoard(true));
+
+  // свайпы для телефона
+  let touchStart = null;
+  canvas.addEventListener("touchstart", (e) => {
+    const p = e.changedTouches[0];
+    touchStart = { x: p.clientX, y: p.clientY };
+  }, { passive: true });
+  canvas.addEventListener("touchend", (e) => {
+    if (!touchStart) return;
+    const p = e.changedTouches[0];
+    const dx = p.clientX - touchStart.x, dy = p.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.hypot(dx, dy) < 24) return;
+    if (!started || dead) startGame();
+    const d = Math.abs(dx) > Math.abs(dy)
+      ? { x: Math.sign(dx), y: 0 }
+      : { x: 0, y: Math.sign(dy) };
+    if (d.x !== -dir.x || d.y !== -dir.y) nextDir = d;
+  }, { passive: true });
+
+  // ======================================================================
+  // 4. СТАРТ
+  // ======================================================================
+  reset();
+  requestAnimationFrame(frame);
+  loadBoard(false);
+  setInterval(() => { if (!sending && !document.hidden) loadBoard(false); }, 30000);
+
+  // отладочная ручка для тестов/автоматизации
+  window.__snake = {
+    loadBoard, submitScore, remoteGet,
+    state: () => ({ score, best, dead, running, started, snakeLen: snake && snake.length, scores: remote.scores }),
+    forceOver: () => { if (!dead) gameOver(); },
+    win: () => { if (!dead) { startGame(); } },
+  };
+})();
+</script>
+</body>
+</html>
